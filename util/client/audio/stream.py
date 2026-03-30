@@ -105,11 +105,17 @@ class AudioStreamManager:
         """
         # 检测音频设备
         try:
-            device = sd.query_devices(kind='input')
+            from config_client import ClientConfig
+            audio_dev = getattr(ClientConfig, 'audio_device', None)
+            if audio_dev is not None:
+                device = sd.query_devices(audio_dev)
+            else:
+                device = sd.query_devices(kind='input')
+            self._audio_device_id = audio_dev
             self._channels = min(2, device['max_input_channels'])
             device_name = device.get('name', '未知设备')
             console.print(
-                f'使用默认音频设备：[italic]{device_name}，声道数：{self._channels}',
+                f'使用音频设备：[italic]{device_name}，声道数：{self._channels}',
                 end='\n\n'
             )
             logger.info(f"找到音频设备: {device_name}, 声道数: {self._channels}")
@@ -131,7 +137,7 @@ class AudioStreamManager:
             stream = sd.InputStream(
                 samplerate=self.SAMPLE_RATE,
                 blocksize=int(self.BLOCK_DURATION * self.SAMPLE_RATE),
-                device=None,
+                device=getattr(self, '_audio_device_id', None),
                 dtype="float32",
                 channels=self._channels,
                 callback=self._audio_callback,

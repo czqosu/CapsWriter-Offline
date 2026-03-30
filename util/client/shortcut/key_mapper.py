@@ -2,37 +2,43 @@
 """
 按键映射相关
 
-处理按键名称和虚拟键码之间的转换，以及相关常量定义
+处理按键名称转换，以及相关常量定义。
+跨平台兼容：Linux 使用 pynput 跨平台 API，Windows 使用 win32 API。
 """
 
+import sys
 from pynput import keyboard
-from pynput._util.win32 import KeyTranslator
 from . import logger
 
 
-# 创建键盘翻译器实例（用于 VK 到字符的转换）
-_key_translator = KeyTranslator()
+# ========== 平台判断 ==========
+IS_WINDOWS = sys.platform == 'win32'
 
-# 特殊键 VK 映射（从 pynput 复制）
-_SPECIAL_KEYS = {
-    key.value.vk: key
-    for key in keyboard.Key
-}
+if IS_WINDOWS:
+    from pynput._util.win32 import KeyTranslator
+    _key_translator = KeyTranslator()
 
-# 小键盘按键映射（VK -> 名称）
+    _SPECIAL_KEYS = {
+        key.value.vk: key
+        for key in keyboard.Key
+    }
+
+# ========== 通用常量 ==========
+
+# 小键盘按键映射（VK -> 名称），仅 Windows 使用
 NUMPAD_KEYS = {
     0x60: 'numpad0',  0x61: 'numpad1',  0x62: 'numpad2',  0x63: 'numpad3',
     0x64: 'numpad4',  0x65: 'numpad5',  0x66: 'numpad6',  0x67: 'numpad7',
     0x68: 'numpad8',  0x69: 'numpad9',
-    0x6A: 'numpad_multiply',  # *
-    0x6B: 'numpad_add',       # +
-    0x6C: 'numpad_separator', # （通常未使用）
-    0x6D: 'numpad_subtract',  # -
-    0x6E: 'numpad_decimal',   # 小数点
-    0x6F: 'numpad_divide',    # /
+    0x6A: 'numpad_multiply',
+    0x6B: 'numpad_add',
+    0x6C: 'numpad_separator',
+    0x6D: 'numpad_subtract',
+    0x6E: 'numpad_decimal',
+    0x6F: 'numpad_divide',
 }
 
-# Windows 键盘消息常量
+# Windows 键盘消息常量（仅 Windows 使用，Linux 下保留定义以避免导入错误）
 WM_KEYDOWN = 0x0100
 WM_KEYUP = 0x0101
 WM_SYSKEYDOWN = 0x0104
@@ -52,16 +58,15 @@ MOUSE_MESSAGES = (WM_XBUTTONDOWN, WM_XBUTTONUP)
 
 # 可恢复的切换键（需要录音完成后恢复状态的锁键）
 RESTORABLE_KEYS = {
-    'caps_lock',    # 大写锁定
-    'num_lock',     # 数字键盘锁定
-    'scroll_lock',  # 滚动锁定
+    'caps_lock',
+    'num_lock',
+    'scroll_lock',
 }
 
 
 class KeyMapper:
     """按键映射器"""
 
-    # pynput 特殊键对象缓存
     _SPECIAL_KEY_OBJECTS = None
 
     @classmethod
@@ -87,25 +92,39 @@ class KeyMapper:
         return cls._SPECIAL_KEY_OBJECTS
 
     @staticmethod
-    def vk_to_name(vk: int) -> str:
+    def pynput_key_to_name(key) -> str:
         """
-        将虚拟键码转换为按键名称
+        将 pynput key 对象转换为按键名称（跨平台）
 
         Args:
-            vk: 虚拟键码
+            key: pynput key 对象（keyboard.Key 或 keyboard.KeyCode）
 
         Returns:
             str: 按键名称（与 Shortcut.key 格式一致）
         """
-        # 首先检查是否是特殊键（pynput Key 枚举）
+        if isinstance(key, keyboard.Key):
+            return key.name
+        elif isinstance(key, keyboard.KeyCode):
+            if key.char is not None:
+                return key.char.lower()
+            elif key.vk is not None:
+                return f'vk_{key.vk}'
+        return str(key)
+
+    @staticmethod
+    def vk_to_name(vk: int) -> str:
+        """
+        将虚拟键码转换为按键名称（仅 Windows）
+        """
+        if not IS_WINDOWS:
+            return f'vk_{vk}'
+
         if vk in _SPECIAL_KEYS:
             return _SPECIAL_KEYS[vk].name
 
-        # 检查是否是小键盘按键
         if vk in NUMPAD_KEYS:
             return NUMPAD_KEYS[vk]
 
-        # 使用 pynput 的 KeyTranslator 获取字符（字母、数字、符号键）
         try:
             params = _key_translator(vk, is_press=True)
             if 'char' in params and params['char'] is not None:
@@ -113,7 +132,6 @@ class KeyMapper:
         except Exception:
             pass
 
-        # 未知键码，返回 vk_ 格式
         return f'vk_{vk}'
 
     @staticmethod
@@ -127,12 +145,10 @@ class KeyMapper:
         Returns:
             pynput 按键对象或 None
         """
-        # 特殊按键
         special_keys = KeyMapper._get_special_key_objects()
         if key_name in special_keys:
             return special_keys[key_name]
 
-        # 单个字符按键
         if len(key_name) == 1:
             return keyboard.KeyCode.from_char(key_name)
 

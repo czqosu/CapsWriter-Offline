@@ -17,7 +17,7 @@ class ClientConfig:
     # 快捷键配置列表
     shortcuts = [
         {
-            'key': 'caps_lock',     # 监听大写锁定键
+            'key': 'f5',            # 监听 F5 键
             'type': 'keyboard',     # 是键盘快捷键
             'suppress': True,      # 不阻塞按键（但录音结束会补发）
             'hold_mode': True,      # 长按模式
@@ -34,7 +34,7 @@ class ClientConfig:
 
     threshold    = 0.3          # 快捷键触发阈值（秒）
 
-    paste        = False        # 是否以写入剪切板然后模拟 Ctrl-V 粘贴的方式输出结果
+    paste        = True         # Linux 下使用剪切板 + Ctrl-V 粘贴方式输出结果
     restore_clip = True         # 模拟粘贴后是否恢复剪贴板
 
     save_audio = True           # 是否保存录音文件
